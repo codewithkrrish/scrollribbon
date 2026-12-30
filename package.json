@@ -1,0 +1,23 @@
+{
+  "author": "Krrish",
+  "description": "Bookmarklet and userscript that remembers where you stopped reading: restore ribbon, progress bar, marked passages, export/import. Local only, zero dependencies.",
+  "homepage": "https://github.com/codewithkrrish/scrollribbon",
+  "keywords": [
+    "bookmarklet",
+    "userscript",
+    "reading",
+    "bookmark",
+    "highlighter"
+  ],
+  "license": "MIT",
+  "name": "scrollribbon",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/codewithkrrish/scrollribbon.git"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "version": "1.0.0"
+}

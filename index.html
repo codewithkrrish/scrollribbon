@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scrollribbon — pick up reading where you stopped</title>
+<meta name="description" content="A bookmarklet and userscript that remembers where you stopped reading on any page: restore ribbon, progress bar, marked passages, export and import. Local only, no account.">
+<style>
+  :root{
+    --paper:#f7f1e3; --paper-2:#fffdf6; --ink:#1d2430; --muted:#5a6373;
+    --ribbon:#c73e2e; --ribbon-dark:#a93224; --line:#e3d9c6; --gold:#e9b44c;
+    --serif:Georgia,'Times New Roman',serif;
+    --sans:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 var(--sans)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+  header{padding:26px 0 0}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{font:700 19px var(--serif);letter-spacing:.01em}
+  .brand span{color:var(--ribbon)}
+  nav{display:flex;gap:20px;flex-wrap:wrap}
+  nav a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600}
+  nav a:hover{color:var(--ribbon)}
+  .hero{position:relative;padding:64px 0 30px;overflow:hidden}
+  .hero::before{content:"";position:absolute;top:0;right:64px;width:34px;height:190px;background:var(--ribbon);
+    clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%)}
+  .eyebrow{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--ribbon)}
+  h1{font:700 clamp(38px,6vw,64px)/1.08 var(--serif);margin:14px 0 16px;max-width:15ch}
+  h1 em{color:var(--ribbon);font-style:normal}
+  .lede{font-size:19px;color:var(--muted);max-width:58ch;margin:0 0 30px}
+  .install-card{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;padding:26px;
+    box-shadow:0 18px 40px rgba(29,36,48,.08);max-width:760px}
+  .install-card h2{margin:0 0 6px;font:700 21px var(--serif)}
+  .install-card p{margin:0 0 18px;color:var(--muted)}
+  .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .drag-btn{display:inline-block;background:var(--ribbon);color:#fff;text-decoration:none;font-weight:700;
+    padding:13px 24px;border-radius:999px;box-shadow:0 10px 24px rgba(199,62,46,.32);cursor:grab}
+  .drag-btn:hover{background:var(--ribbon-dark)}
+  .ghost-btn{display:inline-block;background:#fff;color:var(--ink);border:1px solid var(--line);
+    text-decoration:none;font-weight:600;padding:12px 20px;border-radius:999px;cursor:pointer;font:600 15px var(--sans)}
+  .ghost-btn:hover{border-color:var(--ribbon);color:var(--ribbon)}
+  .hint{font-size:13px;color:var(--muted);margin-top:14px}
+  .status{font-size:14px;font-weight:600;color:var(--ribbon-dark);min-height:1.4em;margin-top:10px}
+  section{padding:44px 0}
+  h2.section-title{font:700 clamp(26px,4vw,36px)/1.15 var(--serif);margin:0 0 10px}
+  .section-lede{color:var(--muted);max-width:62ch;margin:0 0 28px}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .step{background:var(--paper-2);border:1px solid var(--line);border-radius:16px;padding:22px}
+  .step .num{font:700 30px var(--serif);color:var(--gold)}
+  .step h3{margin:8px 0 6px;font-size:17px}
+  .step p{margin:0;color:var(--muted);font-size:15px}
+  .demo-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:26px;align-items:start}
+  article.demo{background:var(--paper-2);border:1px solid var(--line);border-radius:18px;padding:34px 38px;
+    box-shadow:0 14px 34px rgba(29,36,48,.07)}
+  article.demo h3{font:700 28px/1.2 var(--serif);margin:0 0 6px}
+  article.demo .byline{color:var(--muted);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:20px}
+  article.demo p{font:17px/1.8 var(--serif);margin:0 0 18px}
+  .try-card{background:var(--ink);color:#f3ecdc;border-radius:18px;padding:26px;position:sticky;top:22px}
+  .try-card h3{margin:0 0 10px;font:700 20px var(--serif)}
+  .try-card ol{margin:0 0 16px;padding-left:20px;color:#cfd4de}
+  .try-card li{margin-bottom:8px}
+  .try-card .ghost-btn{background:transparent;color:#f3ecdc;border-color:#46506a}
+  .try-card .ghost-btn:hover{border-color:var(--gold);color:var(--gold)}
+  .features{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+  .feature{border-top:3px solid var(--gold);padding-top:16px}
+  .feature h3{margin:0 0 6px;font-size:17px}
+  .feature p{margin:0;color:var(--muted)}
+  details{background:var(--paper-2);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:12px}
+  summary{font-weight:700;cursor:pointer}
+  details p{color:var(--muted);margin:10px 0 2px}
+  code{background:#efe7d4;border-radius:5px;padding:1px 6px;font-size:.92em}
+  footer{border-top:1px solid var(--line);padding:30px 0 44px;color:var(--muted);font-size:14px;
+    display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  footer a{color:var(--ribbon);font-weight:600;text-decoration:none}
+  footer a:hover{text-decoration:underline}
+  @media (max-width:820px){
+    .steps,.features,.demo-grid{grid-template-columns:1fr}
+    .hero::before{right:18px;height:120px;width:24px}
+    article.demo{padding:26px 22px}
+    .try-card{position:static}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap topbar">
+    <div class="brand">scroll<span>ribbon</span></div>
+    <nav aria-label="Page">
+      <a href="#install">Install</a>
+      <a href="#demo">Live demo</a>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/codewithkrrish/scrollribbon">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero" id="install">
+    <div class="eyebrow">A bookmark for the web, not just books</div>
+    <h1>Close the tab. Keep your <em>place.</em></h1>
+    <p class="lede">scrollribbon remembers where you stopped reading on any page. Come back tomorrow and a
+      quiet ribbon offers to jump you straight back — with the passages you marked still highlighted.
+      No account, no server, nothing leaves your browser.</p>
+
+    <div class="install-card">
+      <h2>Install in ten seconds</h2>
+      <p>Drag this button to your bookmarks bar. On any article, click it once and scrollribbon starts
+        keeping your place on that page.</p>
+      <div class="btn-row">
+        <a class="drag-btn" id="bookmarkletBtn" href="#" title="Drag me to your bookmarks bar">scrollribbon</a>
+        <button class="ghost-btn" id="copyBtn" type="button">Copy bookmarklet code</button>
+        <a class="ghost-btn" href="dist/scrollribbon.user.js">Get the userscript</a>
+      </div>
+      <p class="hint">Prefer it always-on? Install the userscript in Tampermonkey or Violentmonkey and it
+        runs on every page by itself. Same code, same marks.</p>
+      <p class="status" id="installStatus" role="status"></p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2 class="section-title">How it works</h2>
+      <p class="section-lede">Three small things, done carefully.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="num">1</div>
+          <h3>It watches your scroll</h3>
+          <p>A thin progress bar rides the top of the page while your position is saved quietly,
+            a few times a minute at most.</p>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <h3>You mark what matters</h3>
+          <p>Select any passage and choose “Mark this passage”. The quote is stored with a little
+            context, so it can be found again even after small page edits.</p>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <h3>The ribbon brings you back</h3>
+          <p>Revisit the page and scrollribbon tells you where you stopped — “You stopped at 62%” —
+            and jumps you there in one click.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="demo">
+    <div class="wrap">
+      <h2 class="section-title">Try it on this page</h2>
+      <p class="section-lede">The ribbon is already running here. This short piece is the test track.</p>
+      <div class="demo-grid">
+        <article class="demo" id="demoArticle">
+          <h3>The Quiet Art of Losing Your Place</h3>
+          <div class="byline">A demo article · about two minutes</div>
+          <p>Every reader knows the small grief of it. You are halfway through a long piece — the good
+            kind, the kind that takes its time — when life taps you on the shoulder. A message, a meal,
+            a train arriving. You close the tab with every intention of returning, and the browser,
+            helpful as ever, forgets everything except the address.</p>
+          <p>Paper solved this centuries ago with a strip of ribbon sewn into the spine. It asked for
+            nothing: no account, no sync, no subscription. It simply lay where you left it, patient as
+            furniture, and when you opened the book again it told you the truth about where you had been.</p>
+          <p>The web, for all its memory, is strangely forgetful about reading. It remembers what you
+            bought, what you searched, what you almost bought. But the paragraph you were in the middle
+            of at midnight? Gone. You scroll and scroll, hunting for a sentence you half remember,
+            reading the same three paragraphs twice, losing the thread the author worked to build.</p>
+          <p>Try marking this sentence. Select it with your mouse and a small red button will offer to
+            keep it for you. That is the whole trick: the passage is saved with a little of its
+            neighbourhood, so it can be found again on your next visit, highlighted in a soft yellow,
+            exactly where you left it.</p>
+          <p>There is a second, quieter benefit. A progress bar at the top of the page changes how a long
+            read feels. Sixty percent is no longer “somewhere in the middle”; it is a place, with a
+            number, and numbers make finishing feel possible. Readers pace themselves differently when
+            they can see the far shore.</p>
+          <p>None of this needs a server. Your place in an article is nobody else's business, and a tool
+            that phones home to remember a scroll position has misunderstood the assignment. The ribbon
+            in a paper book never reported back to the publisher. This one does not either: your marks
+            live in your own browser, on the site where you made them, and they travel only when you
+            export them yourself.</p>
+          <p>So scroll down a little further, mark a line or two, then reload this page. A small card
+            will appear in the corner and offer to take you back. That moment — the page remembering
+            you, politely, without being asked — is the entire product. Everything else is plumbing.</p>
+          <p>And if you finish the piece, the ribbon knows that too, and stays out of your way. A good
+            bookmark knows when its job is done. It folds itself away, and waits for the next long
+            read, the next interruption, the next small grief it can quietly prevent.</p>
+        </article>
+        <aside class="try-card">
+          <h3>Your turn</h3>
+          <ol>
+            <li>Scroll through the article — watch the red bar at the top.</li>
+            <li>Select any sentence and mark it.</li>
+            <li>Reload the page. The ribbon will offer your place back.</li>
+            <li>Open the <strong>Ribbon</strong> button, bottom right, to see your marks and export them.</li>
+          </ol>
+          <button class="ghost-btn" id="reloadBtn" type="button">Reload and see the ribbon</button>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2 class="section-title">What it does, exactly</h2>
+      <p class="section-lede">No more, no less. Every item below is in the code you can read on GitHub.</p>
+      <div class="features">
+        <div class="feature">
+          <h3>Restore ribbon</h3>
+          <p>Revisit a page you left mid-read and get one clear offer: jump back, start over, or dismiss.
+            It never yanks you mid-scroll and never appears on pages you finished.</p>
+        </div>
+        <div class="feature">
+          <h3>Marked passages</h3>
+          <p>Select text, mark it, and it is highlighted on every return visit. Click a mark in the panel
+            to jump straight to it; remove it with one tap.</p>
+        </div>
+        <div class="feature">
+          <h3>Reading progress</h3>
+          <p>A 3-pixel bar at the top of the page, plus an honest percentage in the panel for every page
+            you are reading on that site.</p>
+        </div>
+        <div class="feature">
+          <h3>Export and import</h3>
+          <p>All marks export as one JSON file. Import merges instead of overwriting — newer positions
+            win, highlights union, importing twice changes nothing.</p>
+        </div>
+        <div class="feature">
+          <h3>Local only</h3>
+          <p>Marks live in the site's own <code>localStorage</code>. No account, no analytics, no network
+            calls at all. Zero dependencies, about 30 KB of plain JavaScript.</p>
+        </div>
+        <div class="feature">
+          <h3>Two ways in</h3>
+          <p>A drag-to-bookmarks bookmarklet for occasional use, or a userscript that runs everywhere
+            automatically. Both are built from the same source.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2 class="section-title">Honest answers</h2>
+      <p class="section-lede">Including the limitations, up front.</p>
+      <details>
+        <summary>Where are my marks stored?</summary>
+        <p>In your browser, under each site's own storage. A bookmarklet cannot read another site's
+          storage — browsers forbid it, rightly — so marks for a news site live on that news site.
+          Export/import JSON is how you move them between browsers or machines.</p>
+      </details>
+      <details>
+        <summary>Will it work on every site?</summary>
+        <p>Most article-style pages, yes. Sites with a strict Content Security Policy can block
+          bookmarklets; the userscript form gets around most of that. Infinite-scroll feeds have no
+          fixed “place” to return to, so scrollribbon is at its best on long reads.</p>
+      </details>
+      <details>
+        <summary>What if the page text changes?</summary>
+        <p>Marks are anchored by the quoted text plus a little context, not by position in the page
+          code, so small edits are fine. If a passage is deleted entirely, the panel keeps your copy
+          of the quote and tells you it is no longer on the page.</p>
+      </details>
+      <details>
+        <summary>How do I remove it?</summary>
+        <p>Delete the bookmark, or disable the userscript. To erase marks, use “Forget this page” in
+          the panel, or clear the site's storage in your browser settings. Nothing was ever sent
+          anywhere, so there is nothing to delete elsewhere.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;width:100%">
+    <span>scrollribbon — MIT licensed, built by Krrish.</span>
+    <span><a href="https://github.com/codewithkrrish/scrollribbon">GitHub</a> ·
+      <a href="https://www.instagram.com/espreesio">Instagram @espreesio</a></span>
+  </div>
+</footer>
+
+<script src="src/scrollribbon-core.js"></script>
+<script src="src/scrollribbon.js"></script>
+<script src="assets/bookmarklet.js"></script>
+<script>
+  (function () {
+    var status = document.getElementById("installStatus");
+    var btn = document.getElementById("bookmarkletBtn");
+    if (window.SCROLLRIBBON_BOOKMARKLET) {
+      btn.href = window.SCROLLRIBBON_BOOKMARKLET;
+    } else {
+      status.textContent = "Bookmarklet code failed to load — grab it from dist/bookmarklet.txt on GitHub.";
+    }
+    btn.addEventListener("click", function (event) {
+      // Clicking here would run it on this page, which is harmless but
+      // confusing; dragging is the install gesture.
+      event.preventDefault();
+      status.textContent = "Drag that button up to your bookmarks bar — clicking it here does nothing on purpose.";
+    });
+    document.getElementById("copyBtn").addEventListener("click", function () {
+      var code = window.SCROLLRIBBON_BOOKMARKLET || "";
+      function done() { status.textContent = "Copied. Paste it as the URL of a new bookmark."; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done, function () {
+          status.textContent = "Copy was blocked by the browser — use dist/bookmarklet.txt on GitHub instead.";
+        });
+      } else {
+        status.textContent = "Clipboard is unavailable here — use dist/bookmarklet.txt on GitHub instead.";
+      }
+    });
+    document.getElementById("reloadBtn").addEventListener("click", function () {
+      window.location.reload();
+    });
+    if (window.ScrollRibbon) window.ScrollRibbon.init();
+  })();
+</script>
+</body>
+</html>
